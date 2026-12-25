@@ -59,12 +59,12 @@ The suite uses isolated files under `/tmp`, mocked AI providers, API integration
 
 ## Deployment notes
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries and [docs/deployment.md](docs/deployment.md) for the live deployment steps.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries and [docs/deployment.md](docs/deployment.md) for more detail.
 
-The supported split deployment is:
+### Quick deploy
 
-1. Deploy the long-running Node API, WebSocket hub, and simulator to Render or another host that supports persistent processes and WebSocket upgrades.
-2. Set backend secrets there: `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optional `GROQ_API_KEY`.
-3. Deploy this repo to Vercel as a static frontend. Set `KRIKBUZZ_API_BASE_URL` in Vercel to the backend's HTTPS origin before building.
+1. Click **[Deploy backend on Render](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FSaiAdarsh619%2FKrikbuzz)**. The Blueprint handles build, start, region, health check, and JWT secret. Enter `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `GROQ_API_KEY` in Render’s secret form.
+2. After Render is healthy, copy its `https://...onrender.com` address.
+3. Click **[Import frontend to Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FSaiAdarsh619%2FKrikbuzz&project-name=krikbuzz-live)**. Add `KRIKBUZZ_API_BASE_URL` with the Render address, then deploy.
 
-Vercel alone is not enough for the always-on simulator or persistent WebSocket hub. Do not put backend secrets in Vercel frontend environment variables. For a continuously available demo, use an always-on backend plan rather than a sleeping free service.
+The Render Blueprint defaults to Free to avoid an unexpected charge. Free services sleep after 15 minutes without incoming traffic and can take about a minute to wake, so they do not guarantee an always-live demo. Upgrade to an always-on plan before a client session. Do not put backend secrets in Vercel environment variables.

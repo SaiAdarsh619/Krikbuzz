@@ -55,6 +55,6 @@ The current PostgreSQL adapter stores the application state as one JSONB documen
 
 ## Deployment boundary
 
-Vercel serves the static browser build. It does not host this design's always-running simulator or a persistent WebSocket hub. Deploy the Node server on a long-running service and configure `KRIKBUZZ_API_BASE_URL` in the Vercel build environment to that service's HTTPS origin. Configure `DATABASE_URL`, JWT/admin secrets, and optional Groq credentials only on the backend.
+Vercel can serve WebSockets from Functions, but this implementation is one ordinary Node process with a `setInterval` simulator and a `ws` hub. Moving that process into Vercel Functions would require a serverless API/WebSocket adapter and a separately hosted simulator worker. For the shortest deployment path, Vercel serves the static browser build and a long-running Node service hosts the existing backend. Configure `KRIKBUZZ_API_BASE_URL` in the Vercel build environment to that service's HTTPS origin. Configure `DATABASE_URL`, JWT/admin secrets, and optional Groq credentials only on the backend.
 
 The current hub is single-instance. Multi-instance delivery requires a shared event transport such as Redis pub/sub plus durable event replay from PostgreSQL. The current single JSONB state row and in-process socket sets are not designed for 100,000 concurrent users.

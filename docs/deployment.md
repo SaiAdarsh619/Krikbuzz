@@ -2,33 +2,18 @@
 
 ## Why this uses two hosts
 
-The Vercel project is a static browser client. The application backend owns an always-running cricket simulator, PostgreSQL state, and a WebSocket server. Vercel Functions are not the runtime for this persistent WebSocket/simulator process. Host the backend on Render or another service that supports long-running Node processes and WebSocket upgrades, and use Vercel for the frontend.
+Vercel can serve WebSockets from Functions, but this app currently runs its simulator timer and `ws` hub inside one ordinary Node process. Porting that process to Functions would require a separate simulator worker and serverless API/WebSocket adapters. For a shorter deployment, host the existing backend on Render or another long-running Node service and use Vercel for the static frontend.
 
 ## Backend on Render
 
-Create a Web Service from the GitHub repository with:
+Use the [Render Blueprint deploy link](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FSaiAdarsh619%2FKrikbuzz). The checked-in `render.yaml` sets Node, region, build/start commands, health check, a generated JWT secret, and asks for backend secrets. Enter these values when Render prompts:
 
-- Runtime: Node.js
-- Build command: `npm ci`
-- Start command: `npm start`
-- Health check path: `/api/health`
-- Instance: an always-on plan for a client demo; a sleeping free tier interrupts the simulator and live connections.
+- `DATABASE_URL`: Neon pooled PostgreSQL connection string
+- `ADMIN_EMAIL`: administrator email
+- `ADMIN_PASSWORD`: strong, unique administrator password
+- `GROQ_API_KEY`: Groq key (optional, but required for live AI moderation/commentary)
 
-Set these values in the backend service's environment settings:
-
-| Variable | Value |
-| --- | --- |
-| `DATABASE_URL` | Neon pooled PostgreSQL connection string |
-| `JWT_SECRET` | Long, random secret unique to this deployment |
-| `ADMIN_EMAIL` | Administrator email |
-| `ADMIN_PASSWORD` | Strong, unique administrator password |
-| `ADMIN_NAME` | Optional display name |
-| `GROQ_API_KEY` | Optional Groq key; keep it server-side |
-| `GROQ_MODEL` | Optional supported Groq model name |
-| `GROQ_TIMEOUT_MS` | Optional provider timeout, default 5000 |
-| `PORT` | Leave to the platform; the server reads it |
-
-Do not upload `.env` or put backend secrets in Vercel. On startup the backend creates the admin if one does not already exist and places the demo in a non-running state. Admin must configure and start the simulation from the dashboard.
+`ADMIN_NAME` defaults to `Match Admin`. Never paste backend secrets into GitHub or Vercel. The Blueprint currently selects Render Free so the first deployment does not create a paid service. Free services spin down after 15 minutes without inbound traffic and may take about a minute to wake. They are unsuitable for an always-live match; upgrade to an always-on plan before client evaluation.
 
 ## Frontend on Vercel
 
