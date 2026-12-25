@@ -13,7 +13,7 @@ Use the [Render Blueprint deploy link](https://render.com/deploy?repo=https%3A%2
 - `ADMIN_PASSWORD`: strong, unique administrator password
 - `GROQ_API_KEY`: Groq key (optional, but required for live AI moderation/commentary)
 
-`ADMIN_NAME` defaults to `Match Admin`. On startup the backend synchronizes the configured admin from these environment values and demotes other stored admins to fans. Password changes invalidate old sessions. Never paste backend secrets into GitHub or Vercel. The Blueprint currently selects Render Free so the first deployment does not create a paid service. Free services spin down after 15 minutes without inbound traffic and may take about a minute to wake. They are unsuitable for an always-live match; upgrade to an always-on plan before client evaluation.
+`ADMIN_NAME` defaults to `Match Admin`. The Blueprint sets `ADMIN_SYNC_ON_STARTUP=true`, so Render synchronizes this configured admin on startup and demotes other stored admins to fans. Password changes invalidate old sessions. Leave the flag false locally when sharing Neon to avoid a local `.env` overwriting Render credentials. Never paste backend secrets into GitHub or Vercel. The Blueprint currently selects Render Free so the first deployment does not create a paid service. Free services spin down after 15 minutes without inbound traffic and may take about a minute to wake. They are unsuitable for an always-live match; upgrade to an always-on plan before client evaluation.
 
 ## Frontend on Vercel
 

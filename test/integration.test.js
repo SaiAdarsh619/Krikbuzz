@@ -54,9 +54,12 @@ test('admin can reset match state to zero while fan and user data stay protected
   await sim.resume('demo');const first=await sim.next('demo');assert.equal(first.seq,1);assert.equal(first.batter,'T0');assert.equal(first.bowler,'B0');
 });
 test('environment admin settings update Neon credentials and revoke previous admin access',async()=>{
-  const before={email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD,name:process.env.ADMIN_NAME};
+  const before={email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD,name:process.env.ADMIN_NAME,sync:process.env.ADMIN_SYNC_ON_STARTUP};
   try{
-    process.env.ADMIN_EMAIL='admin@example.com';process.env.ADMIN_PASSWORD='rotated-password-123';process.env.ADMIN_NAME='Deployed Admin';
+    process.env.ADMIN_EMAIL='admin@example.com';process.env.ADMIN_PASSWORD='rotated-password-123';process.env.ADMIN_NAME='Deployed Admin';process.env.ADMIN_SYNC_ON_STARTUP='false';
+    assert.equal(await require('../src/identity').provisionFromEnv(),null);
+    assert.equal((await request('/api/auth/login',{method:'POST',body:JSON.stringify({email:'admin@example.com',password:'password123'})})).status,200);
+    process.env.ADMIN_SYNC_ON_STARTUP='true';
     await require('../src/identity').provisionFromEnv();
     await assert.rejects(()=>require('../src/identity').login({email:'admin@example.com',password:'password123'}),/incorrect/i);
     const rotated=await request('/api/auth/login',{method:'POST',body:JSON.stringify({email:'admin@example.com',password:'rotated-password-123'})});assert.equal(rotated.status,200);assert.equal(rotated.data.user.name,'Deployed Admin');
@@ -65,7 +68,7 @@ test('environment admin settings update Neon credentials and revoke previous adm
     await require('../src/identity').provisionFromEnv();
     const prior=await request('/api/auth/login',{method:'POST',body:JSON.stringify({email:'admin@example.com',password:'rotated-password-123'})});assert.equal(prior.status,200);assert.equal(prior.data.user.role,'fan');
     const current=await request('/api/auth/login',{method:'POST',body:JSON.stringify({email:'render-admin@example.com',password:'render-password-123'})});assert.equal(current.status,200);assert.equal(current.data.user.role,'admin');
-  }finally{for(const [key,value] of Object.entries({ADMIN_EMAIL:before.email,ADMIN_PASSWORD:before.password,ADMIN_NAME:before.name})){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+  }finally{for(const [key,value] of Object.entries({ADMIN_EMAIL:before.email,ADMIN_PASSWORD:before.password,ADMIN_NAME:before.name,ADMIN_SYNC_ON_STARTUP:before.sync})){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
 });
 
 test('simulator generates valid persisted sequence events and pause/resume works',async()=>{
