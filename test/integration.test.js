@@ -87,9 +87,11 @@ test('predictions lock, score and order leaderboard',async()=>{
 });
 
 test('chat rate limit and mocked moderation reject without persistence',async()=>{
-  await resetMatch();const user={sub:'chat-user',name:'Chat Fan'};ai.moderate=async()=>false;
+  await resetMatch();const user={sub:'chat-user',name:'Chat Fan'},realModerate=ai.moderate;ai.moderate=async()=>false;
   for(let i=0;i<5;i++)await chat.send('demo',user,`hello ${i}`);await assert.rejects(()=>chat.send('demo',user,'sixth'),e=>e.status===429);
   ai.moderate=async()=>true;const count=(await store.get()).chat.length;await assert.rejects(()=>chat.send('demo',{sub:'abuser',name:'Abuser'},'bad'),e=>e.status===422);assert.equal((await store.get()).chat.length,count);
+  ai.moderate=async()=>{throw Object.assign(Error('no key'),{code:'AI_UNAVAILABLE',status:503});};await assert.rejects(()=>chat.send('demo',{sub:'no-key',name:'No Key'},'hello'),e=>e.status===503&&/GROQ_API_KEY/.test(e.message));
+  ai.moderate=async()=>{throw Object.assign(Error('limited'),{status:429});};await assert.rejects(()=>chat.send('demo',{sub:'limited',name:'Limited'},'hello'),e=>e.status===503&&/rate limit/.test(e.message));assert.equal((await store.get()).chat.length,count);ai.moderate=realModerate;
 });
 
 test('mocked Groq provider produces commentary and grounded Ask the match',async()=>{
