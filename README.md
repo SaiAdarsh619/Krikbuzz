@@ -24,7 +24,7 @@ ADMIN_PASSWORD=a-long-random-password
 ADMIN_NAME=Match Admin
 ```
 
-On startup, the server creates that account only if no admin exists. The password is never returned or logged. Sign in with those credentials; the admin dashboard appears above the match centre. Before starting, configure both teams, their 11-player rosters, the batting and bowling sides, opening batters, opening bowler, venue, match name, and overs. Start is an explicit admin action; the simulator does not start itself. Reset returns the match to a scheduled state and clears its balls, predictions, chat, and commentary while keeping user accounts and the match setup.
+On each startup, the configured `ADMIN_EMAIL` account is created or synchronized from `ADMIN_PASSWORD`; any other stored admin is demoted to fan. Changing the configured password invalidates the previous JWT sessions. The password is never returned or logged. Sign in with those credentials; the admin dashboard appears above the match centre. Before starting, configure both teams, their 11-player rosters, the batting and bowling sides, opening batters, opening bowler, venue, match name, and overs. Start is an explicit admin action; the simulator does not start itself. Reset returns the match to a scheduled state and clears its balls, predictions, chat, and commentary while keeping user accounts and the match setup.
 
 ```bash
 curl -X POST http://localhost:3000/api/matches/demo/simulate \

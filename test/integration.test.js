@@ -8,7 +8,7 @@ const file=path.join('/tmp',`krikbuzz-integration-${process.pid}.json`);
 process.env.KRIKBUZZ_STORE_FILE=file;process.env.JWT_SECRET='integration-secret';process.env.ADMIN_BOOTSTRAP_TOKEN='integration-bootstrap';delete process.env.GROQ_API_KEY;
 const store=require('../src/store');const ai=require('../src/ai');const engine=require('../src/match-engine');const predictions=require('../src/predictions');const chat=require('../src/chat');const sim=require('../src/simulator');const {createServer}=require('../server');
 let server,base,fan,admin;
-function resetMatch(overLimit=50){store.reset();return store.mutate(s=>{s.matches.demo=store.makeMatch(overLimit);s.matches.demo.status='LIVE';s.matches.demo.inningsState='IN_PROGRESS';s.matches.demo.simulationPaused=false;});}
+async function resetMatch(overLimit=50){return store.mutate(s=>{s.matches.demo=store.makeMatch(overLimit);s.matches.demo.status='LIVE';s.matches.demo.inningsState='IN_PROGRESS';s.matches.demo.simulationPaused=false;s.predictions=[];s.chat=[];s.commentary=[];});}
 async function request(path,options={}){const r=await fetch(base+path,{...options,headers:{'content-type':'application/json',...(options.headers||{})}});let data={};try{data=await r.json();}catch{}return {status:r.status,data};}
 async function start(){server=createServer();await new Promise(resolve=>server.listen(0,resolve));base=`http://127.0.0.1:${server.address().port}`;ai.setProvider(async ({system})=>system.includes('Classify')?'ALLOW':'Grounded commentary from supplied facts.');await resetMatch();}
 async function stop(){sim.reset();await new Promise(resolve=>server.close(resolve));}
@@ -52,6 +52,20 @@ test('admin can reset match state to zero while fan and user data stay protected
   const state=await store.get();assert.equal(state.matches.demo.maxOvers,3);assert.equal(state.matches.demo.status,'SCHEDULED');assert.equal(state.matches.demo.simulationPaused,true);assert.equal(state.users.length,beforeUsers);assert.equal(state.predictions.some(p=>p.id==='old-prediction'),false);assert.equal(state.chat.some(c=>c.id==='old-chat'),false);assert.equal(state.commentary.some(c=>c.id==='old-commentary'),false);assert.equal(sim._timers.has('demo'),false);
   const configured=await request('/api/matches/demo/simulate',{method:'POST',headers:{authorization:`Bearer ${admin.token}`},body:JSON.stringify({action:'configure',match:{name:'Tigers vs Bengals',venue:'Test Oval',maxOvers:5,teams:['Tigers','Bengals'],players:{Tigers:Array.from({length:11},(_,i)=>`T${i}`),Bengals:Array.from({length:11},(_,i)=>`B${i}`)},batting:'Tigers',bowling:'Bengals',striker:'T0',nonStriker:'T1',currentBowler:'B0'}})});assert.equal(configured.status,200);assert.equal(configured.data.match.status,'SCHEDULED');assert.deepEqual(configured.data.match.teams,['Tigers','Bengals']);assert.equal(configured.data.match.striker,'T0');assert.equal(sim._timers.has('demo'),false);assert.equal(await sim.next('demo'),null);
   await sim.resume('demo');const first=await sim.next('demo');assert.equal(first.seq,1);assert.equal(first.batter,'T0');assert.equal(first.bowler,'B0');
+});
+test('environment admin settings update Neon credentials and revoke previous admin access',async()=>{
+  const before={email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD,name:process.env.ADMIN_NAME};
+  try{
+    process.env.ADMIN_EMAIL='admin@example.com';process.env.ADMIN_PASSWORD='rotated-password-123';process.env.ADMIN_NAME='Deployed Admin';
+    await require('../src/identity').provisionFromEnv();
+    await assert.rejects(()=>require('../src/identity').login({email:'admin@example.com',password:'password123'}),/incorrect/i);
+    const rotated=await request('/api/auth/login',{method:'POST',body:JSON.stringify({email:'admin@example.com',password:'rotated-password-123'})});assert.equal(rotated.status,200);assert.equal(rotated.data.user.name,'Deployed Admin');
+    const stale=await request('/api/matches/demo/simulate',{method:'POST',headers:{authorization:`Bearer ${admin.token}`},body:JSON.stringify({action:'pause'})});assert.equal(stale.status,401);
+    process.env.ADMIN_EMAIL='render-admin@example.com';process.env.ADMIN_PASSWORD='render-password-123';process.env.ADMIN_NAME='Render Admin';
+    await require('../src/identity').provisionFromEnv();
+    const prior=await request('/api/auth/login',{method:'POST',body:JSON.stringify({email:'admin@example.com',password:'rotated-password-123'})});assert.equal(prior.status,200);assert.equal(prior.data.user.role,'fan');
+    const current=await request('/api/auth/login',{method:'POST',body:JSON.stringify({email:'render-admin@example.com',password:'render-password-123'})});assert.equal(current.status,200);assert.equal(current.data.user.role,'admin');
+  }finally{for(const [key,value] of Object.entries({ADMIN_EMAIL:before.email,ADMIN_PASSWORD:before.password,ADMIN_NAME:before.name})){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
 });
 
 test('simulator generates valid persisted sequence events and pause/resume works',async()=>{

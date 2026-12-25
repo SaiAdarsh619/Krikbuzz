@@ -6,7 +6,7 @@ const store=require('./src/store');const identity=require('./src/identity');cons
 const PORT=Number(process.env.PORT)||3000;
 function json(res,status,data){res.writeHead(status,{'content-type':'application/json; charset=utf-8','access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,x-admin-bootstrap-token','access-control-allow-methods':'GET,POST,OPTIONS'});res.end(JSON.stringify(data));}
 function body(req){return new Promise((resolve,reject)=>{let data='';req.on('data',chunk=>{data+=chunk;if(data.length>1e6)reject(Object.assign(Error('Request too large'),{status:413}));});req.on('end',()=>{try{resolve(data?JSON.parse(data):{});}catch{reject(Object.assign(Error('Invalid JSON'),{status:400}));}});});}
-function auth(req,roles){const match=(req.headers.authorization||'').match(/^Bearer\s+(.+)$/);const user=match&&identity.verify(match[1]);if(!user)throw Object.assign(Error('Sign in to continue.'),{status:401});if(roles&&!roles.includes(user.role))throw Object.assign(Error('You do not have permission for this action.'),{status:403});return user;}
+async function auth(req,roles){const match=(req.headers.authorization||'').match(/^Bearer\s+(.+)$/);const user=match&&await identity.authenticate(match[1]);if(!user)throw Object.assign(Error('Sign in to continue.'),{status:401});if(roles&&!roles.includes(user.role))throw Object.assign(Error('You do not have permission for this action.'),{status:403});return user;}
 async function matchDto(m){const state=await store.get();return {id:m.id,name:m.name,shortName:m.shortName,venue:m.venue,status:m.status,innings:m.innings,inningsState:m.inningsState,batting:m.batting,bowling:m.bowling,teams:m.teams,players:m.players,striker:m.striker,nonStriker:m.nonStriker,currentBowler:m.currentBowler,maxOvers:m.maxOvers,target:m.target,result:m.result,score:m.score,batterStats:m.batterStats,bowlerFigures:m.bowlerFigures,balls:m.balls,commentary:state.commentary.filter(c=>c.matchId===m.id).slice(-30),chat:state.chat.filter(c=>c.matchId===m.id).slice(-50)};}
 async function route(req,res){
   if(req.method==='OPTIONS')return json(res,204,{});
@@ -24,11 +24,11 @@ async function route(req,res){
       if(req.method==='GET'&&!action)return json(res,200,await matchDto(match));
       if(req.method==='GET'&&action==='balls'){const since=Math.max(0,Number(url.searchParams.get('since'))||0);return json(res,200,{balls:match.balls.filter(b=>b.seq>since)});}
       if(req.method==='GET'&&action==='leaderboard')return json(res,200,{leaderboard:await pred.leaderboard(id)});
-      if(req.method==='POST'&&action==='predictions')return json(res,201,await pred.submit(id,auth(req,['fan']),await body(req)));
-      if(req.method==='POST'&&action==='chat')return json(res,201,await chat.send(id,auth(req,['fan']),(await body(req)).text));
-      if(req.method==='POST'&&action==='ask'){auth(req);const input=await body(req);return json(res,200,{answer:await ai.ask(id,String(input.question||''))});}
+      if(req.method==='POST'&&action==='predictions')return json(res,201,await pred.submit(id,await auth(req,['fan']),await body(req)));
+      if(req.method==='POST'&&action==='chat')return json(res,201,await chat.send(id,await auth(req,['fan']),(await body(req)).text));
+      if(req.method==='POST'&&action==='ask'){await auth(req);const input=await body(req);return json(res,200,{answer:await ai.ask(id,String(input.question||''))});}
       if(req.method==='POST'&&action==='simulate'){
-        auth(req,['admin']);const input=await body(req);const actionName=input.action||'delivery';
+        await auth(req,['admin']);const input=await body(req);const actionName=input.action||'delivery';
         if(actionName==='pause'||actionName==='stop'){await sim.pause(id);return json(res,200,{status:'PAUSED'});}
         if(actionName==='resume'||actionName==='start'){await sim.resume(id);sim.start(3000,id);return json(res,200,{status:'LIVE'});}
         if(actionName==='reset'){const resetMatch=await sim.resetMatch(id);realtime.publishChat(id,{type:'match-reset'});return json(res,200,{status:'SCHEDULED',match:await matchDto(resetMatch)});}
