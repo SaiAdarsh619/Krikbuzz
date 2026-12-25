@@ -1,0 +1,8 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Krikbuzz Live cricket match centre prototype",
+  "scripts": { "start": "node server.js", "dev": "node --watch server.js", "build": "node scripts/build-frontend.js", "test": "node --test" },
+  "dependencies": { "pg": "^8.16.3", "ws": "^8.18.0" }
+}
